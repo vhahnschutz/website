@@ -1,22 +1,23 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
+// Révèle une section une seule fois, à son entrée dans l'écran.
 export function useReveal() {
+  const ref = useRef(null)
+  const [isVisible, setIsVisible] = useState(false)
+
   useEffect(() => {
     const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-visible')
-            observer.unobserve(entry.target)
-          }
-        })
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setIsVisible(true)
+          observer.disconnect()
+        }
       },
-      { threshold: 0.12, rootMargin: '0px 0px -40px 0px' },
+      { rootMargin: '0px 0px -15% 0px' },
     )
-
-    const elements = document.querySelectorAll('.reveal')
-    elements.forEach((el) => observer.observe(el))
-
+    observer.observe(ref.current)
     return () => observer.disconnect()
-  })
+  }, [])
+
+  return [ref, isVisible ? 'reveal is-visible' : 'reveal']
 }

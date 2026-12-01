@@ -1,84 +1,98 @@
-function Footer({ onNavigate, onOpenCookieSettings }) {
-  const goToPage = (event, href) => {
-    event.preventDefault()
-    onNavigate(href)
-  }
+import { business, hours } from '../lib/business'
+import { createGoTo } from '../lib/navigation'
 
-  const openCookieSettings = (event) => {
-    goToPage(event, '/gestion-cookies')
-    onOpenCookieSettings()
-  }
+function Footer({ onNavigate, onOpenCookieSettings }) {
+  const goTo = createGoTo(onNavigate)
+
+  const link = (label, href) => (
+    <li key={href}>
+      <a href={href} onClick={goTo(href)}>
+        {label}
+      </a>
+    </li>
+  )
 
   return (
-    <footer className="site-footer">
-      <div className="footer-inner">
-        <div>
-          <a className="footer-brand" href="/">
-            RC services
-          </a>
+    <footer className="site-footer on-night">
+      <div className="footer-columns">
+        <div className="footer-brand">
+          <img src="/logo.png" width="951" height="262" alt="RC Services Motoculture" />
           <p>
-            Mécanicien espaces verts, distributeur de pièces détachées et
-            accessoires en motoculture.
+            Mécanicien espaces verts à Widensolen, distributeur de pièces
+            détachées et accessoires en motoculture.
           </p>
-          <div className="footer-social">
-            <a
-              href="https://www.instagram.com/rcservice68/"
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Instagram"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
-                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/>
-                <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/>
-              </svg>
-            </a>
-            <a
-              href="https://www.tiktok.com/@rcservice68"
-              target="_blank"
-              rel="noreferrer"
-              aria-label="TikTok"
-            >
-              <svg viewBox="0 0 24 24" fill="currentColor">
-                <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.88-2.88 2.89 2.89 0 0 1 2.88-2.88c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15.2a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.75a8.27 8.27 0 0 0 4.76 1.5V6.8a4.83 4.83 0 0 1-1-.11z"/>
-              </svg>
-            </a>
-          </div>
         </div>
 
-        <address className="footer-contact">
-          <span>3 rue du 1er RCP, 68320 Widensolen</span>
-          <a href="tel:+33630007808">06 30 00 78 08</a>
-        </address>
+        <nav aria-label="Pages du site">
+          <h2>Le site</h2>
+          <ul>
+            {link('Pièces et accessoires', '/pieces-accessoires')}
+            {link('Entretien et réparation', '/entretien-reparation')}
+            {link('Galerie', '/#images')}
+            {link('Rendez-vous', '/rendez-vous')}
+          </ul>
+        </nav>
 
         <div>
-          <p className="eyebrow" style={{ color: 'var(--green-bright)', marginBottom: '10px' }}>Horaires</p>
-          <p style={{ color: 'rgba(255, 255, 255, 0.7)', fontSize: '0.88rem' }}>
-            Nous vous accueillons sur rendez-vous du lundi au samedi durant les créneaux disponibles.
-          </p>
+          <h2>Nous joindre</h2>
+          <ul>
+            <li>
+              <a href={business.phoneHref}>{business.phone}</a>
+            </li>
+            <li>
+              <a href={`mailto:${business.email}`}>{business.email}</a>
+            </li>
+            <li>
+              <a href={business.mapsUrl} target="_blank" rel="noreferrer">
+                {business.address}
+              </a>
+            </li>
+            <li>
+              <a href={business.instagram} target="_blank" rel="noreferrer">
+                Instagram
+              </a>
+            </li>
+            <li>
+              <a href={business.tiktok} target="_blank" rel="noreferrer">
+                TikTok
+              </a>
+            </li>
+          </ul>
         </div>
 
-        <nav className="footer-links" aria-label="Liens obligatoires">
-          <a
-            href="/mentions-legales"
-            onClick={(event) => goToPage(event, '/mentions-legales')}
-          >
-            Mentions légales
-          </a>
-          <a
-            href="/politique-confidentialite"
-            onClick={(event) => goToPage(event, '/politique-confidentialite')}
-          >
-            Politique de confidentialité
-          </a>
-          <a href="/gestion-cookies" onClick={openCookieSettings}>
-            Gestion des cookies
-          </a>
+        <div>
+          <h2>Horaires</h2>
+          <ul>
+            {hours.map(([day, time]) => (
+              <li className="footer-hours" key={day}>
+                {day} : {time.toLowerCase()}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <nav aria-label="Informations légales">
+          <h2>Informations</h2>
+          <ul>
+            {link('Mentions légales', '/mentions-legales')}
+            {link('Confidentialité', '/politique-confidentialite')}
+            <li>
+              <button
+                type="button"
+                onClick={() => {
+                  onNavigate('/gestion-cookies')
+                  onOpenCookieSettings()
+                }}
+              >
+                Gestion des cookies
+              </button>
+            </li>
+          </ul>
         </nav>
       </div>
 
       <p className="footer-bottom">
-        Copyright 2026 RC services. Tous droits réservés.
+        © {new Date().getFullYear()} RC Services. Tous droits réservés.
       </p>
     </footer>
   )

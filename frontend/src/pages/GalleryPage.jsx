@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
+import Icon from '../components/Icon'
+import Modal from '../components/Modal'
 import {
   createGalleryImage,
   deleteGalleryImage,
   fetchGalleryImages,
-  getCurrentAdmin,
-  clearAuth,
 } from '../lib/api'
+import { useAdminStatus } from '../hooks/useAdminStatus'
+import { useReveal } from '../hooks/useReveal'
 
 const initialFormData = {
   title: '',
@@ -15,9 +17,10 @@ const initialFormData = {
 const visibleGalleryCount = 6
 
 function GalleryPage({ isAuthenticated = false, onReady }) {
+  const [ref, revealClass] = useReveal()
   const [galleryImages, setGalleryImages] = useState([])
   const [activeIndex, setActiveIndex] = useState(null)
-  const [isAdmin, setIsAdmin] = useState(false)
+  const isAdmin = useAdminStatus(isAuthenticated)
   const [formData, setFormData] = useState(initialFormData)
   const [isEditorOpen, setIsEditorOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
@@ -27,54 +30,41 @@ function GalleryPage({ isAuthenticated = false, onReady }) {
   const activeImage = activeIndex === null ? null : galleryImages[activeIndex]
   const visibleGalleryImages = galleryImages.slice(0, visibleGalleryCount)
 
-  const loadGallery = useCallback(async () => {
-    setIsLoading(true)
-    try {
-      setGalleryImages(await fetchGalleryImages())
-      setError('')
-    } catch (loadError) {
-      setError(loadError.message)
-    } finally {
-      setIsLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    loadGallery()
-  }, [loadGallery])
-
-  useEffect(() => {
-    if (!isLoading && onReady) {
-      onReady()
-    }
-  }, [isLoading, onReady])
-
   useEffect(() => {
     let isMounted = true
 
-    if (!isAuthenticated) {
-      setIsAdmin(false)
-      setIsEditorOpen(false)
-      return undefined
-    }
-
-    getCurrentAdmin()
-      .then((user) => {
+    fetchGalleryImages()
+      .then((images) => {
         if (isMounted) {
-          setIsAdmin(user?.user_metadata?.is_admin === true)
+          setGalleryImages(images)
         }
       })
-      .catch(() => {
+      .catch((loadError) => {
         if (isMounted) {
-          clearAuth()
-          setIsAdmin(false)
+          setError(loadError.message)
+        }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsLoading(false)
         }
       })
 
     return () => {
       isMounted = false
     }
-  }, [isAuthenticated])
+  }, [])
+
+  const reloadGallery = async () => {
+    setGalleryImages(await fetchGalleryImages())
+    setError('')
+  }
+
+  useEffect(() => {
+    if (!isLoading && onReady) {
+      onReady()
+    }
+  }, [isLoading, onReady])
 
   const showPreviousImage = useCallback(() => {
     setActiveIndex((currentIndex) =>
@@ -94,10 +84,6 @@ function GalleryPage({ isAuthenticated = false, onReady }) {
     }
 
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        setActiveIndex(null)
-      }
-
       if (galleryImages.length < 2) {
         return
       }
@@ -135,7 +121,7 @@ function GalleryPage({ isAuthenticated = false, onReady }) {
       setFormData(initialFormData)
       form.reset()
       setIsEditorOpen(false)
-      await loadGallery()
+      await reloadGallery()
     } catch (submitError) {
       setError(submitError.message)
     } finally {
@@ -144,11 +130,16 @@ function GalleryPage({ isAuthenticated = false, onReady }) {
   }
 
   const removeImage = async (image) => {
+    if (!window.confirm(`Supprimer la photo "${image.title}" ?`)) {
+      return
+    }
+
+    setError('')
     setIsSaving(true)
     try {
       await deleteGalleryImage(image.id)
       setActiveIndex(null)
-      await loadGallery()
+      await reloadGallery()
     } catch (deleteError) {
       setError(deleteError.message)
     } finally {
@@ -157,17 +148,14 @@ function GalleryPage({ isAuthenticated = false, onReady }) {
   }
 
   return (
-    <section id="images" className="page-section reveal">
-      <div className="gallery-heading">
-        <div>
-          <p className="eyebrow">En images</p>
-          <h2>Les interventions et le materiel en galerie.</h2>
-        </div>
-
+    <section ref={ref} id="images" className={`section ${revealClass}`}>
+      <div className="section-head">
+        <h2>Interventions en images</h2>
         {isAdmin && (
           <button
             type="button"
-            className="cta-button gallery-add-button"
+            className="btn btn-primary"
+            aria-expanded={isEditorOpen}
             onClick={() => setIsEditorOpen((isOpen) => !isOpen)}
           >
             {isEditorOpen ? 'Fermer' : 'Ajouter une photo'}
@@ -176,9 +164,9 @@ function GalleryPage({ isAuthenticated = false, onReady }) {
       </div>
 
       {isAdmin && isEditorOpen && (
-        <form className="gallery-admin-form" onSubmit={submitImage}>
-          <label>
-            Titre
+        <form className="form gallery-admin" onSubmit={submitImage}>
+          <label className="field">
+            <span>Titre</span>
             <input
               type="text"
               name="title"
@@ -188,12 +176,12 @@ function GalleryPage({ isAuthenticated = false, onReady }) {
               required
             />
             <span className="field-hint">
-              {formData.title.length}/160 caracteres
+              {formData.title.length}/160 caractères
             </span>
           </label>
 
-          <label>
-            Photo
+          <label className="field">
+            <span>Photo</span>
             <input
               type="file"
               name="photo"
@@ -201,50 +189,52 @@ function GalleryPage({ isAuthenticated = false, onReady }) {
               onChange={updateField}
               required
             />
-            <span className="field-hint" aria-hidden="true"></span>
           </label>
 
-          <button type="submit" className="cta-button" disabled={isSaving}>
-            {isSaving ? 'Ajout...' : 'Publier'}
+          <button type="submit" className="btn btn-primary" disabled={isSaving}>
+            {isSaving ? 'Ajout en cours' : 'Publier la photo'}
           </button>
         </form>
       )}
 
       {error && (
-        <p className="admin-login-error gallery-status" role="alert">
+        <p className="alert" role="alert">
           {error}
         </p>
       )}
 
-      {isLoading && <p className="empty-results">Chargement de la galerie...</p>}
+      {isLoading && (
+        <div className="gallery-grid" aria-hidden="true">
+          {[1, 2].map((item) => (
+            <div className="gallery-item" key={item}>
+              <div className="skeleton" style={{ height: 'clamp(220px, 26vw, 380px)' }} />
+            </div>
+          ))}
+        </div>
+      )}
 
-      {!isLoading && galleryImages.length === 0 && (
-        <p className="empty-results">Aucune photo n'est publiee pour le moment.</p>
+      {!isLoading && !error && galleryImages.length === 0 && (
+        <p className="empty">Les photos des interventions arrivent ici.</p>
       )}
 
       {visibleGalleryImages.length > 0 && (
         <>
-          <div className="gallery-grid" aria-label="Galerie photo">
+          <div className="gallery-grid">
             {visibleGalleryImages.map((image, index) => (
               <article className="gallery-item" key={image.id}>
                 <button
                   type="button"
                   className="gallery-card"
+                  aria-label={`Agrandir : ${image.title}`}
                   onClick={() => setActiveIndex(index)}
                 >
-                  <img
-                    src={image.photo_url}
-                    alt={image.title}
-                    loading="lazy"
-                    decoding="async"
-                  />
-                  <span>{image.title}</span>
+                  <img src={image.photo_url} alt="" loading="lazy" decoding="async" />
                 </button>
 
                 {isAdmin && (
                   <button
                     type="button"
-                    className="secondary-button gallery-delete-button"
+                    className="btn btn-small btn-danger"
                     onClick={() => removeImage(image)}
                     disabled={isSaving}
                   >
@@ -256,13 +246,13 @@ function GalleryPage({ isAuthenticated = false, onReady }) {
           </div>
 
           {galleryImages.length > visibleGalleryCount && (
-            <div className="gallery-cta-row">
+            <div className="gallery-more">
               <button
                 type="button"
-                className="secondary-button"
+                className="btn btn-outline"
                 onClick={() => setActiveIndex(visibleGalleryCount)}
               >
-                Voir toutes les photos ({galleryImages.length})
+                Voir les {galleryImages.length} photos
               </button>
             </div>
           )}
@@ -270,78 +260,57 @@ function GalleryPage({ isAuthenticated = false, onReady }) {
       )}
 
       {activeImage && (
-        <div
-          className="image-modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setActiveIndex(null)
-            }
-          }}
+        <Modal
+          className="modal lightbox on-night"
+          aria-label={activeImage.title}
+          closeLabel="Fermer la galerie"
+          onClose={() => setActiveIndex(null)}
         >
-          <section
-            className="image-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label={activeImage.title}
-          >
+          {galleryImages.length > 1 && (
             <button
               type="button"
-              className="modal-close image-modal-close"
-              aria-label="Fermer la galerie"
-              onClick={() => setActiveIndex(null)}
+              className="icon-btn"
+              aria-label="Image précédente"
+              onClick={showPreviousImage}
             >
-              x
+              <Icon name="previous" size={32} />
             </button>
+          )}
 
-            {galleryImages.length > 1 && (
+          <figure>
+            <img src={activeImage.photo_url} alt={activeImage.title} decoding="async" />
+            <figcaption>
+              <span>{activeImage.title}</span>
+              <span>
+                {activeIndex + 1} / {galleryImages.length}
+              </span>
+            </figcaption>
+          </figure>
+
+          {galleryImages.length > 1 && (
+            <button
+              type="button"
+              className="icon-btn lightbox-next"
+              aria-label="Image suivante"
+              onClick={showNextImage}
+            >
+              <Icon name="next" size={32} />
+            </button>
+          )}
+
+          {isAdmin && (
+            <div className="modal-actions">
               <button
                 type="button"
-                className="gallery-arrow gallery-arrow-left"
-                aria-label="Image precedente"
-                onClick={showPreviousImage}
-              >
-                {'<'}
-              </button>
-            )}
-
-            <figure>
-              <img
-                src={activeImage.photo_url}
-                alt={activeImage.title}
-                decoding="async"
-              />
-              <figcaption>
-                {activeImage.title}
-                <span>
-                  {activeIndex + 1} / {galleryImages.length}
-                </span>
-              </figcaption>
-            </figure>
-
-            {isAdmin && (
-              <button
-                type="button"
-                className="secondary-button gallery-modal-delete"
+                className="btn btn-small btn-danger-solid"
                 onClick={() => removeImage(activeImage)}
                 disabled={isSaving}
               >
-                Supprimer
+                Supprimer la photo
               </button>
-            )}
-
-            {galleryImages.length > 1 && (
-              <button
-                type="button"
-                className="gallery-arrow gallery-arrow-right"
-                aria-label="Image suivante"
-                onClick={showNextImage}
-              >
-                {'>'}
-              </button>
-            )}
-          </section>
-        </div>
+            </div>
+          )}
+        </Modal>
       )}
     </section>
   )

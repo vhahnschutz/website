@@ -1,0 +1,239 @@
+/* Pièces */
+.shop-head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px 48px;
+  margin-bottom: 40px;
+}
+
+.shop-head .lead {
+  margin-top: 12px;
+}
+
+.shop-tools {
+  display: flex;
+  align-items: end;
+  gap: 16px;
+}
+
+.shop-tools .field {
+  width: 340px;
+}
+
+.shop-tools .btn {
+  flex: none;
+}
+
+.shop-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  color: var(--text-secondary);
+}
+
+.shop-bar .check {
+  color: var(--text);
+}
+
+/* Atelier */
+.workshop-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.07fr);
+}
+
+.workshop-hero > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 24px;
+  padding: 64px clamp(32px, 4vw, 64px) 64px var(--gutter);
+}
+
+.workshop-hero > img {
+  width: 100%;
+  height: 100%;
+  min-height: 560px;
+  object-fit: cover;
+}
+
+.workshop-services {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 56px clamp(40px, 7vw, 96px);
+}
+
+.workshop-services .lead {
+  margin: 16px 0 24px;
+}
+
+.workshop-help {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+  color: var(--on-night);
+  background: var(--night);
+}
+
+.workshop-help > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 24px;
+  padding: var(--section) clamp(32px, 5vw, 80px) var(--section) var(--gutter);
+}
+
+.workshop-help > img {
+  width: 100%;
+  height: 100%;
+  max-height: 620px;
+  object-fit: cover;
+}
+
+/* Connexion */
+.login {
+  position: relative;
+  display: flex;
+  min-height: calc(100svh - var(--header));
+  align-items: center;
+  justify-content: flex-end;
+  padding: 48px var(--gutter);
+  overflow: hidden;
+  color: var(--on-night);
+  background: var(--night);
+}
+
+.login > img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 0 50%;
+}
+
+.login-panel {
+  position: relative;
+  width: min(100%, 400px);
+}
+
+.login-panel .lead {
+  margin: 16px 0 28px;
+}
+
+.login .form {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.login .field input {
+  border-color: var(--border-strong);
+  color: var(--on-night);
+  background: var(--night-raised);
+  caret-color: var(--accent);
+}
+
+.login .field input:is(:hover, :focus-visible) {
+  border-color: var(--accent);
+}
+
+/* Pages légales */
+.legal {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr);
+  gap: 40px clamp(40px, 7vw, 112px);
+}
+
+.legal h1 {
+  font-size: clamp(2rem, 3.4vw, 2.75rem);
+}
+
+.legal article {
+  padding: 0 0 32px;
+}
+
+.legal article + article {
+  padding-top: 32px;
+  border-top: 1px solid var(--border);
+}
+
+.legal h2 {
+  font-size: 1.5rem;
+}
+
+.legal article p {
+  max-width: 68ch;
+  margin-top: 12px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 960px) {
+  .shop-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .shop-tools {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .shop-tools .field {
+    width: auto;
+  }
+
+  .workshop-hero,
+  .workshop-services,
+  .workshop-help,
+  .legal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workshop-hero > div,
+  .workshop-help > div {
+    padding: 48px var(--gutter);
+  }
+
+  .workshop-hero > img,
+  .workshop-help > img {
+    min-height: 0;
+    max-height: none;
+    aspect-ratio: 4 / 3;
+  }
+
+  .login {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    padding: 0 0 40px;
+  }
+
+  .login > img {
+    position: static;
+    height: clamp(180px, 34svh, 360px);
+  }
+
+  .login-panel {
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 28px 20px 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .shop-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .workshop-hero .btn,
+  .workshop-help .btn {
+    width: 100%;
+  }
+}

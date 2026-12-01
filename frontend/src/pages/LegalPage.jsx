@@ -1,7 +1,6 @@
 const legalContent = {
   legal: {
-    eyebrow: 'Mentions légales',
-    title: 'Informations légales du site.',
+    title: 'Mentions légales',
     sections: [
       {
         title: 'Éditeur du site',
@@ -40,19 +39,19 @@ const legalContent = {
     ],
   },
   privacy: {
-    eyebrow: 'Politique de confidentialité',
-    title: 'Protection des données personnelles.',
+    title: 'Politique de confidentialité',
     sections: [
       {
         title: 'Données collectées',
         text: [
-          'Le site peut collecter les informations transmises volontairement via le formulaire de contact : nom, téléphone, adresse email, service demandé et message.',
+          'Le site collecte les informations transmises volontairement via le formulaire de contact : nom, téléphone, adresse email, motif et message.',
+          'Pour une demande de rendez-vous : nom, téléphone, adresse email, créneau choisi, objet et description de la machine ou du problème.',
         ],
       },
       {
         title: 'Finalité du traitement',
         text: [
-          'Ces données servent uniquement à répondre à une demande de devis, une demande de renseignement ou une prise de contact.',
+          'Ces données servent à répondre à une demande de devis, de renseignement ou de contact, et à gérer les rendez-vous, y compris l’envoi de leur confirmation par email.',
         ],
       },
       {
@@ -64,13 +63,14 @@ const legalContent = {
       {
         title: 'Durée de conservation',
         text: [
-          "Les messages sont conservés le temps nécessaire au traitement de la demande, puis archivés ou supprimés selon les obligations applicables à l'entreprise.",
+          "Les messages et les demandes de rendez-vous sont conservés le temps nécessaire au traitement de la demande, puis archivés ou supprimés selon les obligations applicables à l'entreprise.",
         ],
       },
       {
         title: 'Destinataires',
         text: [
           'Les données sont destinées à RC services. Elles ne sont pas vendues, louées ni transmises à des tiers à des fins commerciales.',
+          'Des prestataires techniques les traitent pour faire fonctionner le site : Supabase (base de données), Vercel (hébergement du site), Resend (envoi des emails) et hCaptcha (protection des formulaires contre les robots).',
         ],
       },
       {
@@ -83,8 +83,7 @@ const legalContent = {
     ],
   },
   cookies: {
-    eyebrow: 'Gestion des cookies',
-    title: 'Cookies et traceurs.',
+    title: 'Gestion des cookies',
     sections: [
       {
         title: 'Cookies utilisés',
@@ -103,7 +102,7 @@ const legalContent = {
       {
         title: 'Modifier vos choix',
         text: [
-          'Vous pouvez rouvrir la gestion des cookies depuis le lien du footer.',
+          'Vous pouvez rouvrir la gestion des cookies depuis le lien en bas de page.',
         ],
       },
     ],
@@ -114,31 +113,32 @@ function LegalPage({ page, onOpenCookieSettings }) {
   const content = legalContent[page] ?? legalContent.legal
 
   return (
-    <main className="legal-page">
-      <p className="eyebrow">{content.eyebrow}</p>
-      <h1>{content.title}</h1>
+    <div className="section legal">
+      <div>
+        <h1>{content.title}</h1>
+      </div>
 
-      <div className="legal-grid">
+      <div>
         {content.sections.map((section) => (
-          <article className="legal-panel" key={section.title}>
+          <article key={section.title}>
             <h2>{section.title}</h2>
             {section.text.map((paragraph) => (
               <p key={paragraph}>{paragraph}</p>
             ))}
           </article>
         ))}
-      </div>
 
-      {page === 'cookies' && (
-        <button
-          type="button"
-          className="cta-button legal-action"
-          onClick={onOpenCookieSettings}
-        >
-          Ouvrir la gestion des cookies
-        </button>
-      )}
-    </main>
+        {page === 'cookies' && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={onOpenCookieSettings}
+          >
+            Ouvrir la gestion des cookies
+          </button>
+        )}
+      </div>
+    </div>
   )
 }
 
