@@ -1,23 +1,10 @@
+import { toFunctionError } from './functionError'
+import { preparePhoto } from './photo'
+import { storagePath } from './storagePath'
 import { supabase } from './supabase'
 
-export const authStorageKey = 'rc_admin_auth'
-
-export function getStoredAuth() {
-  try {
-    const storedAuth = window.localStorage.getItem(authStorageKey)
-    return storedAuth ? JSON.parse(storedAuth) : null
-  } catch {
-    return null
-  }
-}
-
-export function storeAuth(authData) {
-  window.localStorage.setItem(authStorageKey, JSON.stringify(authData))
-}
-
-export function clearAuth() {
-  window.localStorage.removeItem(authStorageKey)
-}
+// Ancienne copie des jetons de session : Supabase gère déjà la sienne.
+window.localStorage.removeItem('rc_admin_auth')
 
 // ─── Auth ───────────────────────────────────────────────────
 
@@ -31,20 +18,76 @@ export async function loginAdmin(credentials) {
     throw new Error(
       error.message === 'Invalid login credentials'
         ? 'Identifiants invalides.'
-        : error.message ?? 'Connexion impossible. Verifiez les identifiants.',
+        : error.message ?? 'Connexion impossible. Vérifiez les identifiants.',
     )
   }
 
-  storeAuth(data)
   return data
 }
 
-export async function getCurrentAdmin() {
+export async function getCurrentUser() {
   const { data: { user }, error } = await supabase.auth.getUser()
   if (error || !user) {
-    throw new Error('Session expiree.')
+    throw new Error('Session expirée.')
   }
   return user
+}
+
+// ─── Photos ─────────────────────────────────────────────────
+
+const forbiddenUploadMessage =
+  "Envoi refusé : ce compte n'a pas les droits d'administration. " +
+  'Déconnectez-vous puis reconnectez-vous.'
+
+async function uploadPhoto(bucket, photo, failureMessage) {
+  const preparedPhoto = await preparePhoto(photo)
+  const fileName = `${crypto.randomUUID()}.jpg`
+  const { error } = await supabase.storage
+    .from(bucket)
+    .upload(fileName, preparedPhoto)
+
+  if (error) {
+    console.error(failureMessage, error)
+    throw new Error(
+      error.message?.includes('row-level security')
+        ? forbiddenUploadMessage
+        : failureMessage,
+    )
+  }
+
+  const { data } = supabase.storage.from(bucket).getPublicUrl(fileName)
+  return data.publicUrl
+}
+
+// Supprime la ligne seulement si son fichier a pu être retiré, pour ne pas
+// laisser en ligne une photo que plus rien ne référence.
+async function deleteWithPhoto(table, bucket, id, failureMessage) {
+  const { data: row, error: readError } = await supabase
+    .from(table)
+    .select('photo_url')
+    .eq('id', id)
+    .single()
+
+  if (readError) {
+    throw new Error(failureMessage)
+  }
+
+  const path = storagePath(row.photo_url, bucket)
+  if (path) {
+    const { error: storageError } = await supabase.storage
+      .from(bucket)
+      .remove([path])
+
+    if (storageError) {
+      throw new Error(failureMessage)
+    }
+  }
+
+  const { error } = await supabase.from(table).delete().eq('id', id)
+
+  if (error) {
+    throw new Error(failureMessage)
+  }
 }
 
 // ─── Sales ──────────────────────────────────────────────────
@@ -56,30 +99,16 @@ export async function fetchSales() {
     .order('created_at', { ascending: false })
 
   if (error) {
-    throw new Error('Impossible de recuperer les pieces et accessoires.')
+    throw new Error('Impossible de récupérer les pièces et accessoires.')
   }
 
   return data
 }
 
 export async function createSale(saleData) {
-  let photoUrl = null
-
-  if (saleData.photo) {
-    const fileName = `${crypto.randomUUID()}.jpg`
-    const { error: uploadError } = await supabase.storage
-      .from('sales')
-      .upload(fileName, saleData.photo)
-
-    if (uploadError) {
-      throw new Error("Impossible d'ajouter cette photo.")
-    }
-
-    const { data: urlData } = supabase.storage
-      .from('sales')
-      .getPublicUrl(fileName)
-    photoUrl = urlData.publicUrl
-  }
+  const photoUrl = saleData.photo
+    ? await uploadPhoto('sales', saleData.photo, "Impossible d'ajouter cette photo.")
+    : null
 
   const { data, error } = await supabase
     .from('sales')
@@ -94,7 +123,7 @@ export async function createSale(saleData) {
     .single()
 
   if (error) {
-    throw new Error(error.message ?? "Impossible d'ajouter cette donnee.")
+    throw new Error(error.message ?? "Impossible d'ajouter cette donnée.")
   }
 
   return data
@@ -109,19 +138,9 @@ export async function updateSale(saleId, saleData) {
   }
 
   if (saleData.photo) {
-    const fileName = `${crypto.randomUUID()}.jpg`
-    const { error: uploadError } = await supabase.storage
-      .from('sales')
-      .upload(fileName, saleData.photo)
-
-    if (uploadError) {
-      throw new Error('Impossible de modifier cette donnee.')
-    }
-
-    const { data: urlData } = supabase.storage
-      .from('sales')
-      .getPublicUrl(fileName)
-    updateData.photo_url = urlData.publicUrl
+    updateData.photo_url = await uploadPhoto(
+      'sales', saleData.photo, 'Impossible de modifier cette donnée.',
+    )
   }
 
   const { data, error } = await supabase
@@ -132,34 +151,16 @@ export async function updateSale(saleId, saleData) {
     .single()
 
   if (error) {
-    throw new Error('Impossible de modifier cette donnee.')
+    throw new Error('Impossible de modifier cette donnée.')
   }
 
   return data
 }
 
 export async function deleteSale(saleId) {
-  const { data: sale } = await supabase
-    .from('sales')
-    .select('photo_url')
-    .eq('id', saleId)
-    .single()
-
-  if (sale?.photo_url) {
-    const path = sale.photo_url.split('/storage/v1/object/public/')[1]
-    if (path) {
-      await supabase.storage.from('sales').remove([path])
-    }
-  }
-
-  const { error } = await supabase
-    .from('sales')
-    .delete()
-    .eq('id', saleId)
-
-  if (error) {
-    throw new Error('Impossible de supprimer cette donnee.')
-  }
+  await deleteWithPhoto(
+    'sales', 'sales', saleId, 'Impossible de supprimer cette donnée.',
+  )
 }
 
 // ─── Gallery ────────────────────────────────────────────────
@@ -171,30 +172,16 @@ export async function fetchGalleryImages() {
     .order('created_at', { ascending: false })
 
   if (error) {
-    throw new Error('Impossible de recuperer la galerie.')
+    throw new Error('Impossible de récupérer la galerie.')
   }
 
   return data
 }
 
 export async function createGalleryImage(imageData) {
-  let photoUrl = null
-
-  if (imageData.photo) {
-    const fileName = `${crypto.randomUUID()}.jpg`
-    const { error: uploadError } = await supabase.storage
-      .from('gallery')
-      .upload(fileName, imageData.photo)
-
-    if (uploadError) {
-      throw new Error("Impossible d'ajouter cette photo.")
-    }
-
-    const { data: urlData } = supabase.storage
-      .from('gallery')
-      .getPublicUrl(fileName)
-    photoUrl = urlData.publicUrl
-  }
+  const photoUrl = imageData.photo
+    ? await uploadPhoto('gallery', imageData.photo, "Impossible d'ajouter cette photo.")
+    : null
 
   const { data, error } = await supabase
     .from('gallery_images')
@@ -216,55 +203,39 @@ export async function createGalleryImage(imageData) {
 }
 
 export async function deleteGalleryImage(imageId) {
-  const { data: image } = await supabase
-    .from('gallery_images')
-    .select('photo_url')
-    .eq('id', imageId)
-    .single()
+  await deleteWithPhoto(
+    'gallery_images', 'gallery', imageId, 'Impossible de supprimer cette photo.',
+  )
+}
 
-  if (image?.photo_url) {
-    const path = image.photo_url.split('/storage/v1/object/public/')[1]
-    if (path) {
-      await supabase.storage.from('gallery').remove([path])
-    }
-  }
+// ─── Edge Functions ─────────────────────────────────────────
 
-  const { error } = await supabase
-    .from('gallery_images')
-    .delete()
-    .eq('id', imageId)
+async function invokeFunction(name, body, fallback) {
+  const { data, error } = await supabase.functions.invoke(name, { body })
 
   if (error) {
-    throw new Error('Impossible de supprimer cette photo.')
+    throw await toFunctionError(error, fallback)
   }
+
+  return data
 }
 
 // ─── Contact ────────────────────────────────────────────────
 
-export async function sendContactMessage(contactData) {
-  const { data, error } = await supabase.functions.invoke('contact', {
-    body: contactData,
-  })
-
-  if (error) {
-    throw new Error(
-      error.message ?? "Impossible d'envoyer la demande pour le moment.",
-    )
-  }
-
-  return data
+export function sendContactMessage(contactData) {
+  return invokeFunction(
+    'contact', contactData,
+    "Impossible d'envoyer la demande pour le moment.",
+  )
 }
 
 // ─── Appointments ───────────────────────────────────────────
 
-export async function fetchAppointmentAvailability() {
-  const { data, error } = await supabase.functions.invoke('appointment-availability')
-
-  if (error) {
-    throw new Error('Impossible de recuperer les rendez-vous.')
-  }
-
-  return data
+export function fetchAppointmentAvailability() {
+  return invokeFunction(
+    'appointment-availability', undefined,
+    'Impossible de récupérer les rendez-vous.',
+  )
 }
 
 export async function createAppointmentSlot(slotData) {
@@ -276,9 +247,9 @@ export async function createAppointmentSlot(slotData) {
 
   if (error) {
     if (error.code === '23505') {
-      throw new Error('Ce creneau est deja ouvert.')
+      throw new Error('Ce créneau est déjà ouvert.')
     }
-    throw new Error("Impossible d'ouvrir ce creneau.")
+    throw new Error("Impossible d'ouvrir ce créneau.")
   }
 
   return data
@@ -291,22 +262,15 @@ export async function deleteAppointmentSlot(slotId) {
     .eq('id', slotId)
 
   if (error) {
-    throw new Error('Impossible de fermer ce creneau.')
+    throw new Error('Impossible de fermer ce créneau.')
   }
 }
 
-export async function requestAppointment(appointmentData) {
-  const { data, error } = await supabase.functions.invoke('appointment-request', {
-    body: appointmentData,
-  })
-
-  if (error) {
-    throw new Error(
-      error.message ?? "Impossible d'envoyer la demande de rendez-vous.",
-    )
-  }
-
-  return data
+export function requestAppointment(appointmentData) {
+  return invokeFunction(
+    'appointment-request', appointmentData,
+    "Impossible d'envoyer la demande de rendez-vous.",
+  )
 }
 
 export async function fetchAdminAppointments() {
@@ -316,46 +280,29 @@ export async function fetchAdminAppointments() {
     .order('scheduled_at')
 
   if (error) {
-    throw new Error('Impossible de recuperer les rendez-vous.')
+    throw new Error('Impossible de récupérer les rendez-vous.')
   }
 
   return data
 }
 
-export async function validateAppointment(appointmentId, appointmentData = {}) {
-  const { data, error } = await supabase.functions.invoke('appointment-validate', {
-    body: { id: appointmentId, ...appointmentData },
-  })
-
-  if (error) {
-    throw new Error(error.message ?? "Impossible d'accepter ce rendez-vous.")
-  }
-
-  return data
+export function validateAppointment(appointmentId, appointmentData = {}) {
+  return invokeFunction(
+    'appointment-validate', { id: appointmentId, ...appointmentData },
+    "Impossible d'accepter ce rendez-vous.",
+  )
 }
 
-export async function cancelAppointment(appointmentId) {
-  const { data, error } = await supabase.functions.invoke('appointment-cancel', {
-    body: { id: appointmentId },
-  })
-
-  if (error) {
-    throw new Error(error.message ?? 'Impossible de refuser ce rendez-vous.')
-  }
-
-  return data
+export function cancelAppointment(appointmentId) {
+  return invokeFunction(
+    'appointment-cancel', { id: appointmentId },
+    'Impossible de refuser ce rendez-vous.',
+  )
 }
 
-export async function updateAppointment(appointmentId, appointmentData) {
-  const { data, error } = await supabase.functions.invoke('appointment-update', {
-    body: { id: appointmentId, ...appointmentData },
-  })
-
-  if (error) {
-    throw new Error(
-      error.message ?? 'Impossible de modifier ce rendez-vous.',
-    )
-  }
-
-  return data
+export function updateAppointment(appointmentId, appointmentData) {
+  return invokeFunction(
+    'appointment-update', { id: appointmentId, ...appointmentData },
+    'Impossible de modifier ce rendez-vous.',
+  )
 }

@@ -1,0 +1,192 @@
+@font-face {
+  font-family: 'Saira';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../assets/fonts/saira-600-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Hanken Grotesk';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('../assets/fonts/hanken-grotesk-latin.woff2') format('woff2');
+}
+
+:root {
+  --page: #f6f8f0;
+  --surface: #ffffff;
+  --subtle: #eaf0df;
+  --night: #0a2012;
+  --night-raised: #12301d;
+  --forest: #173a22;
+  --accent: #a0c810;
+  --accent-hover: #b6d836;
+  --accent-subtle: #eaf4cc;
+  --warning-subtle: #fff1d6;
+  --danger-subtle: #fbe6e4;
+
+  --text: #14201a;
+  --text-secondary: #4e5b51;
+  --text-brand: #2c6130;
+  --on-night: #f6f8f0;
+  --on-night-muted: #b5c4b6;
+  --on-accent: #0a2012;
+  --warning: #7a4f00;
+  --danger: #a3231c;
+
+  --border: #d6dfca;
+  --border-strong: #7d8d78;
+  --border-night: #2a4a35;
+  --focus: #2c6130;
+
+  --title: 'Saira', 'Arial Narrow', sans-serif;
+  --sans: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+
+  --radius-s: 4px;
+  --radius-m: 8px;
+  --radius-l: 12px;
+  --gutter: clamp(20px, 6.667vw, 96px);
+  --section: clamp(64px, 8vw, 112px);
+  --header: 88px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-home: cubic-bezier(0.22, 1, 0.36, 1);
+
+  color: var(--text);
+  background: var(--page);
+  font: 400 1rem/1.56 var(--sans);
+  accent-color: var(--focus);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@media (max-width: 960px) {
+  :root {
+    --header: 68px;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--header) + 16px);
+}
+
+body {
+  min-width: 320px;
+  min-height: 100svh;
+  margin: 0;
+}
+
+body.has-modal {
+  overflow: hidden;
+}
+
+#root {
+  display: flex;
+  min-height: 100svh;
+  flex-direction: column;
+}
+
+#contenu {
+  flex: 1;
+}
+
+#contenu:focus {
+  outline: none;
+}
+
+::selection {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--title);
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(2.1rem, 4.2vw, 3.5rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: clamp(1.875rem, 3.2vw, 2.75rem);
+  line-height: 1.14;
+  letter-spacing: -0.015em;
+}
+
+h3 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+  letter-spacing: -0.005em;
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+img,
+svg {
+  display: block;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input,
+select,
+textarea {
+  color: inherit;
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.on-night :focus-visible {
+  outline-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

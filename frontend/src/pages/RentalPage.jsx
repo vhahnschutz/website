@@ -1,12 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import {
-  clearAuth,
-  createSale,
-  deleteSale,
-  fetchSales,
-  getCurrentAdmin,
-  updateSale,
-} from '../lib/api'
+import Modal from '../components/Modal'
+import PartCard from '../components/PartCard'
+import { useAdminStatus } from '../hooks/useAdminStatus'
+import { createSale, deleteSale, fetchSales, updateSale } from '../lib/api'
+import { createGoTo } from '../lib/navigation'
 
 const initialSaleForm = {
   title: '',
@@ -16,17 +13,11 @@ const initialSaleForm = {
   is_sold: false,
 }
 
-function formatPrice(price) {
-  return new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'EUR',
-  }).format(Number(price))
-}
-
-function RentalPage({ isAuthenticated = false }) {
+function RentalPage({ isAuthenticated = false, onNavigate }) {
   const [search, setSearch] = useState('')
+  const [onlyAvailable, setOnlyAvailable] = useState(false)
   const [sales, setSales] = useState([])
-  const [isAdmin, setIsAdmin] = useState(false)
+  const isAdmin = useAdminStatus(isAuthenticated)
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState('')
@@ -35,56 +26,45 @@ function RentalPage({ isAuthenticated = false }) {
   const [editingSale, setEditingSale] = useState(null)
   const [saleForm, setSaleForm] = useState(initialSaleForm)
 
-  const checkAdminSession = async () => {
-    if (!isAuthenticated) {
-      setIsAdmin(false)
-      return
-    }
-
-    try {
-      const user = await getCurrentAdmin()
-      setIsAdmin(user?.user_metadata?.is_admin === true)
-    } catch {
-      clearAuth()
-      setIsAdmin(false)
-    }
-  }
-
   useEffect(() => {
-    const loadPageData = async () => {
-      setIsLoading(true)
-      setError('')
+    let isMounted = true
 
-      try {
-        const [salesData] = await Promise.all([
-          fetchSales(),
-          checkAdminSession(),
-        ])
-        setSales(salesData)
-      } catch (loadError) {
-        setError(loadError.message)
-      } finally {
-        setIsLoading(false)
-      }
+    fetchSales()
+      .then((salesData) => {
+        if (isMounted) {
+          setSales(salesData)
+        }
+      })
+      .catch((loadError) => {
+        if (isMounted) {
+          setError(loadError.message)
+        }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsLoading(false)
+        }
+      })
+
+    return () => {
+      isMounted = false
     }
-
-    loadPageData()
-  }, [isAuthenticated])
+  }, [])
 
   const filteredItems = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase()
 
-    if (!normalizedSearch) {
-      return sales
-    }
+    return sales.filter((item) => {
+      if (onlyAvailable && item.is_sold) {
+        return false
+      }
 
-    return sales.filter((item) =>
-      [item.title, item.description, item.price]
+      return [item.title, item.description, item.price]
         .join(' ')
         .toLowerCase()
-        .includes(normalizedSearch),
-    )
-  }, [sales, search])
+        .includes(normalizedSearch)
+    })
+  }, [onlyAvailable, sales, search])
 
   const openCreateEditor = () => {
     setEditingSale(null)
@@ -164,6 +144,8 @@ function RentalPage({ isAuthenticated = false }) {
       return
     }
 
+    setError('')
+
     try {
       await deleteSale(sale.id)
       setSales((currentSales) =>
@@ -174,189 +156,187 @@ function RentalPage({ isAuthenticated = false }) {
     }
   }
 
+  const goTo = createGoTo(onNavigate)
+
+  const count = filteredItems.length
+  const countLabel = count > 1 ? `${count} pièces affichées` : `${count} pièce affichée`
+
   return (
-    <section id="pieces-accessoires" className="page-section rental-page">
-      <div className="section-heading-row">
+    <section className="section">
+      <div className="shop-head">
         <div>
-          <p className="eyebrow">Pieces detachees et accessoires</p>
-          <h2>Distributeur de pieces detachees et accessoires en motoculture.</h2>
+          <h1>Pièces et accessoires de motoculture</h1>
+          <p className="lead">
+            Disponibles à l’atelier de Widensolen. Une référence manque ?
+            Demandez-la.
+          </p>
         </div>
 
-        <div className="rental-actions">
-          {isAdmin && (
-            <button
-              type="button"
-              className="cta-button"
-              onClick={openCreateEditor}
-            >
-              Ajouter
-            </button>
-          )}
-
-          <label className="rental-search">
-            <span>Rechercher</span>
+        <div className="shop-tools">
+          <label className="field">
+            <span>Rechercher une pièce</span>
             <input
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Lame, bougie, chaine..."
+              placeholder="Lame, bougie, chaîne"
             />
           </label>
+          {isAdmin && (
+            <button type="button" className="btn btn-primary" onClick={openCreateEditor}>
+              Ajouter une pièce
+            </button>
+          )}
         </div>
       </div>
 
       {error && (
-        <p className="empty-results" role="alert">
+        <p className="alert" role="alert">
           {error}
         </p>
       )}
 
-      {isLoading && <p className="empty-results">Chargement des pieces...</p>}
+      {isLoading && (
+        <div className="part-grid" aria-hidden="true">
+          {[1, 2, 3, 4].map((item) => (
+            <div className="skeleton part-skeleton" key={item} />
+          ))}
+        </div>
+      )}
 
-      {!isLoading && (
-        <div className="rental-grid">
-          {filteredItems.map((item) => (
-            <article className="rental-card" key={item.id}>
-              <img src={item.photo_url} alt={item.title} loading="lazy" />
-              <div>
-                <span>{item.is_sold ? 'Vendu' : 'Disponible'}</span>
-                <h3>{item.title}</h3>
-                <p>{item.description}</p>
-                <strong>{formatPrice(item.price)}</strong>
+      {!isLoading && !(error && sales.length === 0) && (
+        <>
+          <div className="shop-bar">
+            <span role="status">{countLabel}</span>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={onlyAvailable}
+                onChange={(event) => setOnlyAvailable(event.target.checked)}
+              />
+              Disponibles seulement
+            </label>
+          </div>
 
-                {isAdmin && (
-                  <div className="rental-admin-actions">
+          <div className="part-grid">
+            {filteredItems.map((item) => (
+              <PartCard part={item} key={item.id} headingLevel="h2" showDescription>
+                {isAdmin ? (
+                  <div className="part-actions">
                     <button
                       type="button"
-                      className="secondary-button"
+                      className="btn btn-small btn-outline"
                       onClick={() => openEditEditor(item)}
                     >
                       Modifier
                     </button>
                     <button
                       type="button"
-                      className="secondary-button danger-button"
+                      className="btn btn-small btn-danger"
                       onClick={() => removeSale(item)}
                     >
                       Supprimer
                     </button>
                   </div>
+                ) : (
+                  !item.is_sold && (
+                    <a className="text-link" href="/#contact" onClick={goTo('/#contact')}>
+                      Demander cette pièce
+                    </a>
+                  )
                 )}
-              </div>
-            </article>
-          ))}
-        </div>
+              </PartCard>
+            ))}
+          </div>
+
+          {count === 0 && (
+            <p className="empty">
+              {sales.length === 0
+                ? 'Aucune pièce en vente pour le moment. Appelez l’atelier pour une référence précise.'
+                : 'Aucune pièce ne correspond à cette recherche.'}
+            </p>
+          )}
+        </>
       )}
 
-      {!isLoading && filteredItems.length === 0 && (
-        <p className="empty-results">
-          Aucune piece ne correspond a cette recherche.
-        </p>
-      )}
+      {isAdmin && isEditorOpen && (
+        <Modal aria-labelledby="sale-editor-title" onClose={closeEditor}>
+          <h2 id="sale-editor-title">
+            {editingSale ? 'Modifier une pièce' : 'Ajouter une pièce'}
+          </h2>
 
-      {isEditorOpen && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              closeEditor()
-            }
-          }}
-        >
-          <section
-            className="sale-editor"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="sale-editor-title"
-          >
+          <form className="form" onSubmit={saveSale}>
+            <label className="field">
+              <span>Titre</span>
+              <input
+                type="text"
+                name="title"
+                value={saleForm.title}
+                onChange={updateField}
+                required
+              />
+            </label>
+
+            <label className="field">
+              <span>Prix (€)</span>
+              <input
+                type="number"
+                name="price"
+                value={saleForm.price}
+                onChange={updateField}
+                min="0"
+                step="0.01"
+                required
+              />
+            </label>
+
+            <label className="field form-wide">
+              <span>Description</span>
+              <textarea
+                name="description"
+                value={saleForm.description}
+                onChange={updateField}
+                rows="5"
+                required
+              />
+            </label>
+
+            <label className="field form-wide">
+              <span>Photo</span>
+              <input
+                type="file"
+                name="photo"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={updateField}
+                required={!editingSale}
+              />
+            </label>
+
+            <label className="check form-wide">
+              <input
+                type="checkbox"
+                name="is_sold"
+                checked={saleForm.is_sold}
+                onChange={updateField}
+              />
+              <span>Marquer comme vendu</span>
+            </label>
+
+            {formError && (
+              <p className="alert form-wide" role="alert">
+                {formError}
+              </p>
+            )}
+
             <button
-              type="button"
-              className="modal-close"
-              aria-label="Fermer"
-              onClick={closeEditor}
+              type="submit"
+              className="btn btn-primary form-wide"
+              disabled={isSaving}
             >
-              x
+              {isSaving ? 'Enregistrement en cours' : 'Enregistrer la pièce'}
             </button>
-
-            <p className="eyebrow">Gestion</p>
-            <h2 id="sale-editor-title">
-              {editingSale ? 'Modifier une piece' : 'Ajouter une piece'}
-            </h2>
-
-            <form className="sale-editor-form" onSubmit={saveSale}>
-              <label>
-                <span>Titre</span>
-                <input
-                  type="text"
-                  name="title"
-                  value={saleForm.title}
-                  onChange={updateField}
-                  required
-                />
-              </label>
-
-              <label>
-                <span>Prix</span>
-                <input
-                  type="number"
-                  name="price"
-                  value={saleForm.price}
-                  onChange={updateField}
-                  min="0"
-                  step="0.01"
-                  required
-                />
-              </label>
-
-              <label className="sale-editor-wide">
-                <span>Description</span>
-                <textarea
-                  name="description"
-                  value={saleForm.description}
-                  onChange={updateField}
-                  rows="5"
-                  required
-                />
-              </label>
-
-              <label className="sale-editor-wide">
-                <span>Photo</span>
-                <input
-                  type="file"
-                  name="photo"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={updateField}
-                  required={!editingSale}
-                />
-              </label>
-
-              <label className="checkbox-field sale-editor-wide">
-                <input
-                  type="checkbox"
-                  name="is_sold"
-                  checked={saleForm.is_sold}
-                  onChange={updateField}
-                />
-                <span>Marquer comme vendu</span>
-              </label>
-
-              {formError && (
-                <p className="admin-login-error sale-editor-wide" role="alert">
-                  {formError}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                className="cta-button sale-editor-wide"
-                disabled={isSaving}
-              >
-                {isSaving ? 'Enregistrement...' : 'Enregistrer'}
-              </button>
-            </form>
-          </section>
-        </div>
+          </form>
+        </Modal>
       )}
     </section>
   )

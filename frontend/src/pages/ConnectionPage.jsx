@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import partsPhoto from '../assets/photos/pieces-etabli.webp'
 import { loginAdmin } from '../lib/api'
 import { supabase } from '../lib/supabase'
 
@@ -45,63 +46,60 @@ function ConnectionPage({ onLoginSuccess }) {
     }
   }
 
-  if (isCheckingSession) {
-    return (
-      <main className="admin-page">
-        <section className="admin-login-panel" aria-live="polite">
-          <p className="eyebrow">Connexion</p>
-          <h1>Verification de la session.</h1>
-        </section>
-      </main>
-    )
-  }
-
   return (
-    <main className="admin-page">
-      <section className="admin-login-panel">
-        <p className="eyebrow">Connexion</p>
-        <h1>Connexion</h1>
-        <p className="admin-login-copy">
-          Connectez-vous avec vos identifiants pour acceder a votre espace.
-        </p>
+    <section className="login on-night">
+      <img src={partsPhoto} width="1536" height="1024" alt="" />
 
-        <form className="admin-login-form" onSubmit={submitLogin}>
-          <label>
-            <span>Email</span>
-            <input
-              type="email"
-              name="email"
-              value={formData.email}
-              onChange={updateField}
-              autoComplete="username"
-              required
-            />
-          </label>
+      <div className="login-panel" aria-live="polite">
+        <h1>Accès à l’atelier</h1>
 
-          <label>
-            <span>Mot de passe</span>
-            <input
-              type="password"
-              name="password"
-              value={formData.password}
-              onChange={updateField}
-              autoComplete="current-password"
-              required
-            />
-          </label>
-
-          {error && (
-            <p className="admin-login-error" role="alert">
-              {error}
+        {isCheckingSession ? (
+          <p className="lead">Vérification de la session.</p>
+        ) : (
+          <>
+            <p className="lead">
+              Pièces, rendez-vous et galerie se gèrent depuis cet espace.
             </p>
-          )}
 
-          <button type="submit" className="cta-button" disabled={isSubmitting}>
-            {isSubmitting ? 'Connexion...' : 'Se connecter'}
-          </button>
-        </form>
-      </section>
-    </main>
+            <form className="form" onSubmit={submitLogin}>
+              <label className="field">
+                <span>E-mail</span>
+                <input
+                  type="email"
+                  name="email"
+                  value={formData.email}
+                  onChange={updateField}
+                  autoComplete="username"
+                  required
+                />
+              </label>
+
+              <label className="field">
+                <span>Mot de passe</span>
+                <input
+                  type="password"
+                  name="password"
+                  value={formData.password}
+                  onChange={updateField}
+                  autoComplete="current-password"
+                  required
+                />
+              </label>
+
+              {error && (
+                <p className="alert" role="alert">
+                  {error}
+                </p>
+              )}
+
+              <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
+                {isSubmitting ? 'Connexion en cours' : 'Se connecter'}
+              </button>
+            </form>
+          </>
+        )}
+      </div>
+    </section>
   )
 }
 

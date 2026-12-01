@@ -1,60 +1,38 @@
-function HomePage({ onNavigate }) {
-  const goToContact = (event) => {
-    event.preventDefault()
-    onNavigate('/#contact')
-  }
+import HeroVideo from '../components/HeroVideo'
+import { hoursSummary } from '../lib/business'
+import { createGoTo } from '../lib/navigation'
 
-  const goToAppointments = (event) => {
-    event.preventDefault()
-    onNavigate('/rendez-vous')
-  }
+function HomePage({ onNavigate }) {
+  const goTo = createGoTo(onNavigate)
 
   return (
-    <main id="accueil" className="hero-section">
-      <div className="hero-video-wrap" aria-hidden="true">
-        <video
-          className="hero-video"
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="metadata"
-          poster="https://res.cloudinary.com/dfolhwbxf/video/upload/so_0,f_jpg,q_auto:good,w_1920/v1780661900/Herosection_qhlbb2.mov"
-        >
-          <source
-            src="https://res.cloudinary.com/dfolhwbxf/video/upload/f_mp4,vc_h264,q_auto:good,w_1920,ac_none/v1780661900/Herosection_qhlbb2.mov"
-            type="video/mp4"
-          />
-        </video>
-        <div className="hero-video-overlay" />
-      </div>
+    <section id="accueil" className="hero on-night">
+      <HeroVideo />
       <div className="hero-content">
-        <div className="hero-eyebrow-wrap">
-          <span className="hero-accent-line" aria-hidden="true" />
-          <p className="eyebrow hero-eyebrow">Mécanicien espaces verts</p>
-          <span className="hero-accent-line" aria-hidden="true" />
-        </div>
-        <h1 className="hero-title">
-          <span className="hero-title-line">Réparation, entretien</span>{' '}
-          <span className="hero-title-line">et pièces pour votre</span>
-          <br className="hero-title-break" />
-          <span className="hero-title-line hero-title-line--accent">matériel de motoculture.</span>
+        <h1>
+          <span>Réparation et pièces </span>
+          <span>de motoculture </span>
+          <span>à Widensolen</span>
         </h1>
-        <p className="hero-description hero-desc">
-          <strong>RC services accompagne les particuliers et professionnels avec un
-          atelier dédié aux espaces verts, ainsi qu'un service de distribution de
-          pièces détachées et d'accessoires en motoculture.</strong>
+        <p className="hero-intro">
+          Atelier d’entretien, pièces détachées et accessoires pour particuliers
+          et professionnels.
         </p>
-        <div className="hero-actions hero-actions-anim">
-          <a href="/#contact" className="cta-button" onClick={goToContact}>
+        <div className="hero-actions">
+          <a
+            className="btn btn-primary"
+            href="/pieces-accessoires"
+            onClick={goTo('/pieces-accessoires')}
+          >
+            Voir la boutique
+          </a>
+          <a className="btn btn-outline" href="/#contact" onClick={goTo('/#contact')}>
             Demander un devis
           </a>
-          <a href="/rendez-vous" className="secondary-button" onClick={goToAppointments}>
-            Prendre rendez-vous
-          </a>
         </div>
+        <p className="hero-hours">{hoursSummary}</p>
       </div>
-    </main>
+    </section>
   )
 }
 
